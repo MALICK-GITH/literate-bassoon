@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin - eFootball Tournament</title>
+    <link rel="stylesheet" href="styles.css">
+    <style>
+        .admin-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .admin-header {
+            background: var(--dark-color);
+            color: white;
+            padding: 1rem;
+            border-radius: var(--border-radius);
+            margin-bottom: 2rem;
+        }
+        .admin-nav {
+            display: flex;
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+        .admin-nav button {
+            padding: 0.5rem 1rem;
+            border: none;
+            border-radius: var(--border-radius);
+            cursor: pointer;
+        }
+        .admin-nav button.active {
+            background: var(--primary-color);
+            color: white;
+        }
+        .admin-section {
+            display: none;
+        }
+        .admin-section.active {
+            display: block;
+        }
+        .payment-item {
+            background: white;
+            border-radius: var(--border-radius);
+            padding: 1rem;
+            margin-bottom: 1rem;
+            box-shadow: var(--box-shadow);
+        }
+        .payment-actions {
+            display: flex;
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+        .stat-card {
+            background: white;
+            padding: 1.5rem;
+            border-radius: var(--border-radius);
+            box-shadow: var(--box-shadow);
+            text-align: center;
+        }
+        .stat-number {
+            font-size: 2rem;
+            font-weight: bold;
+            color: var(--primary-color);
+        }
+    </style>
+</head>
+<body>
+    <div class="admin-container">
+        <div class="admin-header">
+            <h1>🏆 Administration eFootball Tournament</h1>
+            <div class="admin-nav">
+                <button onclick="showSection('dashboard')" class="active">Tableau de bord</button>
+                <button onclick="showSection('payments')">Validation Paiements</button>
+                <button onclick="showSection('tournaments')">Gestion Tournois</button>
+                <button onclick="showSection('finish')">Terminer Tournoi</button>
+            </div>
+        </div>
+
+        <!-- Tableau de bord -->
+        <section id="dashboard" class="admin-section active">
+            <h2>Tableau de bord</h2>
+            <div class="stats-grid" id="statsGrid">
+                <!-- Stats chargées dynamiquement -->
+            </div>
+        </section>
+
+        <!-- Validation des paiements -->
+        <section id="payments" class="admin-section">
+            <h2>Validation des Paiements</h2>
+            <div id="pendingPayments">
+                <!-- Paiements chargés dynamiquement -->
+            </div>
+        </section>
+
+        <!-- Gestion des tournois -->
+        <section id="tournaments" class="admin-section">
+            <h2>Gestion des Tournois</h2>
+            <div class="card">
+                <h3>Créer un nouveau tournoi</h3>
+                <form id="createTournamentForm">
+                    <div class="form-group">
+                        <label>Nom du tournoi</label>
+                        <input type="text" id="tournamentName" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Nombre maximum de joueurs</label>
+                        <input type="number" id="maxPlayers" required min="2" max="100">
+                    </div>
+                    <div class="form-group">
+                        <label>Frais d'inscription (FCFA)</label>
+                        <input type="number" id="entryFee" value="1000" required min="100">
+                    </div>
+                    <button type="submit" class="btn btn-primary">Créer le tournoi</button>
+                </form>
+            </div>
+            
+            <div id="tournamentsList">
+                <!-- Tournois existants -->
+            </div>
+        </section>
+
+        <!-- Terminer un tournoi -->
+        <section id="finish" class="admin-section">
+            <h2>Terminer un Tournoi</h2>
+            <div class="card">
+                <form id="finishTournamentForm">
+                    <div class="form-group">
+                        <label>Tournoi</label>
+                        <select id="tournamentSelect" required>
+                            <option value="">Sélectionner un tournoi en cours</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>1er place</label>
+                        <select id="firstPlace" required>
+                            <option value="">Sélectionner</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>2ème place</label>
+                        <select id="secondPlace" required>
+                            <option value="">Sélectionner</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>3ème place</label>
+                        <select id="thirdPlace" required>
+                            <option value="">Sélectionner</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Terminer le tournoi</button>
+                </form>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        const API_BASE = window.location.origin + '/api';
+        let currentToken = localStorage.getItem('adminToken');
+        let currentTournaments = [];
+
+        // Vérifier l'authentification
+        if (!currentToken) {
+            window.location.href = '/admin-login.html';
+        }
+
+        // Navigation
+        function showSection(sectionId) {
+            document.querySelectorAll('.admin-section').forEach(section => {
+                section.classList.remove('active');
+            });
+            document.getElementById(sectionId).classList.add('active');
+            
+            document.querySelectorAll('.admin-nav button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            event.target.classList.add('active');
+            
+            // Charger les données spécifiques
+            if (sectionId === 'dashboard') {
+                loadDashboard();
+            } else if (sectionId === 'payments') {
+                loadPendingPayments();
+            } else if (sectionId === 'tournaments') {
+                loadTournaments();
+            } else if (sectionId === 'finish') {
+                loadFinishTournament();
+            }
+        }
+
+        // Tableau de bord
+        async function loadDashboard() {
+            try {
+                const response = await fetch(`${API_BASE}/tournaments`);
+                const tournaments = await response.json();
+                
+                let totalTournaments = tournaments.length;
+                let totalPlayers = 0;
+                let totalPrizePool = 0;
+                let pendingPayments = 0;
+
+                tournaments.forEach(t => {
+                    totalPlayers += t.confirmed_user_ids.length;
+                    totalPrizePool += t.prize_pool_total;
+                    pendingPayments += t.pending_user_ids.length;
+                });
+
+                const statsGrid = document.getElementById('statsGrid');
+                statsGrid.innerHTML = `
+                    <div class="stat-card">
+                        <h3>Total Tournois</h3>
+                        <div class="stat-number">${totalTournaments}</div>
+                    </div>
+                    <div class="stat-card">
+                        <h3>Total Joueurs</h3>
+                        <div class="stat-number">${totalPlayers}</div>
+                    </div>
+                    <div class="stat-card">
+                        <h3>Prize Pool Total</h3>
+                        <div class="stat-number">${totalPrizePool} FCFA</div>
+                    </div>
+                    <div class="stat-card">
+                        <h3>Paiements en attente</h3>
+                        <div class="stat-number">${pendingPayments}</div>
+                    </div>
+                `;
+            } catch (error) {
+                showMessage('Erreur de chargement du tableau de bord', 'error');
+            }
+        }
+
+        // Paiements en attente
+        async function loadPendingPayments() {
+            try {
+                const response = await fetch(`${API_BASE}/payments/pending`, {
+                    headers: {
+                        'Authorization': `Bearer ${currentToken}`
+                    }
+                });
+                
+                const payments = await response.json();
+                const container = document.getElementById('pendingPayments');
+                
+                if (payments.length === 0) {
+                    container.innerHTML = '<p>Aucun paiement en attente de validation.</p>';
+                    return;
+                }
+                
+                container.innerHTML = payments.map(payment => `
+                    <div class="payment-item">
+                        <h4>${payment.user_id.pseudo} - ${payment.tournament_id.name}</h4>
+                        <p><strong>Code:</strong> ${payment.unique_code}</p>
+                        <p><strong>ID Paiement:</strong> ${payment.tx_ref}</p>
+                        <p><strong>Montant:</strong> ${payment.amount} FCFA</p>
+                        <p><strong>Téléphone:</strong> ${payment.user_id.phone}</p>
+                        <div class="payment-actions">
+                            <button class="btn btn-success" onclick="verifyPayment('${payment._id}')">✅ Valider</button>
+                            <button class="btn btn-danger" onclick="rejectPayment('${payment._id}')">❌ Rejeter</button>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (error) {
+                showMessage('Erreur de chargement des paiements', 'error');
+            }
+        }
+
+        // Valider un paiement
+        async function verifyPayment(paymentId) {
+            if (!confirm('Êtes-vous sûr de vouloir valider ce paiement ?')) return;
+            
+            try {
+                const response = await fetch(`${API_BASE}/payments/${paymentId}/verify`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${currentToken}`
+                    }
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    showMessage('Paiement validé avec succès!', 'success');
+                    loadPendingPayments();
+                } else {
+                    showMessage(data.error || 'Erreur lors de la validation', 'error');
+                }
+            } catch (error) {
+                showMessage('Erreur lors de la validation', 'error');
+            }
+        }
+
+        // Rejeter un paiement
+        async function rejectPayment(paymentId) {
+            const reason = prompt('Raison du rejet:');
+            if (!reason) return;
+            
+            try {
+                const response = await fetch(`${API_BASE}/payments/${paymentId}/reject`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${currentToken}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ reason })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    showMessage('Paiement rejeté avec succès!', 'success');
+                    loadPendingPayments();
+                } else {
+                    showMessage(data.error || 'Erreur lors du rejet', 'error');
+                }
+            } catch (error) {
+                showMessage('Erreur lors du rejet', 'error');
+            }
+        }
+
+        // Tournois
+        async function loadTournaments() {
+            try {
+                const response = await fetch(`${API_BASE}/tournaments`);
+                currentTournaments = await response.json();
+                
+                const container = document.getElementById('tournamentsList');
+                container.innerHTML = '<h3>Tournois existants</h3>';
+                
+                container.innerHTML += currentTournaments.map(tournament => `
+                    <div class="card">
+                        <h4>${tournament.name}</h4>
+                        <p><strong>Statut:</strong> ${tournament.status}</p>
+                        <p><strong>Joueurs:</strong> ${tournament.confirmed_user_ids.length}/${tournament.max_players}</p>
+                        <p><strong>Prize Pool:</strong> ${tournament.prize_pool_total} FCFA</p>
+                    </div>
+                `).join('');
+            } catch (error) {
+                showMessage('Erreur de chargement des tournois', 'error');
+            }
+        }
+
+        // Créer un tournoi
+        document.getElementById('createTournamentForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const name = document.getElementById('tournamentName').value;
+            const maxPlayers = parseInt(document.getElementById('maxPlayers').value);
+            const entryFee = parseInt(document.getElementById('entryFee').value);
+            
+            try {
+                const response = await fetch(`${API_BASE}/tournaments`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${currentToken}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ name, max_players: maxPlayers, entry_fee: entryFee })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    showMessage('Tournoi créé avec succès!', 'success');
+                    this.reset();
+                    loadTournaments();
+                } else {
+                    showMessage(data.error || 'Erreur lors de la création', 'error');
+                }
+            } catch (error) {
+                showMessage('Erreur lors de la création', 'error');
+            }
+        });
+
+        // Charger les tournois pour terminer
+        async function loadFinishTournament() {
+            try {
+                const response = await fetch(`${API_BASE}/tournaments`);
+                const tournaments = await response.json();
+                
+                const runningTournaments = tournaments.filter(t => t.status === 'RUNNING');
+                
+                const tournamentSelect = document.getElementById('tournamentSelect');
+                tournamentSelect.innerHTML = '<option value="">Sélectionner un tournoi en cours</option>';
+                
+                runningTournaments.forEach(tournament => {
+                    tournamentSelect.innerHTML += `<option value="${tournament._id}">${tournament.name}</option>`;
+                });
+                
+                tournamentSelect.addEventListener('change', function() {
+                    loadTournamentPlayers(this.value);
+                });
+            } catch (error) {
+                showMessage('Erreur de chargement des tournois', 'error');
+            }
+        }
+
+        // Charger les joueurs d'un tournoi
+        async function loadTournamentPlayers(tournamentId) {
+            if (!tournamentId) return;
+            
+            const tournament = currentTournaments.find(t => t._id === tournamentId);
+            if (!tournament) return;
+            
+            const firstSelect = document.getElementById('firstPlace');
+            const secondSelect = document.getElementById('secondPlace');
+            const thirdSelect = document.getElementById('thirdPlace');
+            
+            firstSelect.innerHTML = '<option value="">Sélectionner</option>';
+            secondSelect.innerHTML = '<option value="">Sélectionner</option>';
+            thirdSelect.innerHTML = '<option value="">Sélectionner</option>';
+            
+            tournament.confirmed_user_ids.forEach(player => {
+                const option = `<option value="${player._id}">${player.pseudo}</option>`;
+                firstSelect.innerHTML += option;
+                secondSelect.innerHTML += option;
+                thirdSelect.innerHTML += option;
+            });
+        }
+
+        // Terminer un tournoi
+        document.getElementById('finishTournamentForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const tournamentId = document.getElementById('tournamentSelect').value;
+            const firstPlace = document.getElementById('firstPlace').value;
+            const secondPlace = document.getElementById('secondPlace').value;
+            const thirdPlace = document.getElementById('thirdPlace').value;
+            
+            if (!confirm('Êtes-vous sûr de vouloir terminer ce tournoi ? Cette action est irréversible.')) return;
+            
+            try {
+                const response = await fetch(`${API_BASE}/tournaments/${tournamentId}/finish`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${currentToken}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        first_place: firstPlace,
+                        second_place: secondPlace,
+                        third_place: thirdPlace
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    showMessage('Tournoi terminé avec succès!', 'success');
+                    this.reset();
+                    loadFinishTournament();
+                } else {
+                    showMessage(data.error || 'Erreur lors de la fin du tournoi', 'error');
+                }
+            } catch (error) {
+                showMessage('Erreur lors de la fin du tournoi', 'error');
+            }
+        });
+
+        function showMessage(message, type) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `status-message status-${type}`;
+            messageDiv.textContent = message;
+            
+            document.querySelector('.admin-container').insertBefore(messageDiv, document.querySelector('.admin-header'));
+            
+            setTimeout(() => {
+                messageDiv.remove();
+            }, 5000);
+        }
+
+        // Initialisation
+        loadDashboard();
+    </script>
+</body>
+</html>
