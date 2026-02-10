@@ -4,6 +4,12 @@ Plateforme professionnelle de tournois eFootball avec inscription payante via Wa
 
 ---
 
+## 🧭 Vue globale
+
+Pour une synthèse structurée de tous les aspects (produit, technique, sécurité, opérations), voir `PROJECT_ASPECTS.md`.
+
+---
+
 ## 🚀 Démonstration Rapide
 
 **URL Live :** [https://efoot-tournament.onrender.com](https://efoot-tournament.onrender.com)  
