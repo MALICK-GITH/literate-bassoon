@@ -4,13 +4,22 @@ const Registration = require('../models/Registration');
 const Payment = require('../models/Payment');
 const Payout = require('../models/Payout');
 const AuditLog = require('../models/AuditLog');
+const User = require('../models/User');
 const { auth, adminAuth } = require('../middleware/auth');
 
 const router = express.Router();
 
 // Fonction pour générer un code unique
-function generateUniqueCode() {
-  return 'EFOOT-' + Math.floor(1000 + Math.random() * 9000);
+async function generateUniqueCode() {
+  let uniqueCode;
+  let exists = true;
+
+  while (exists) {
+    uniqueCode = 'EFOOT-' + Math.floor(1000 + Math.random() * 9000);
+    exists = await Payment.exists({ unique_code: uniqueCode });
+  }
+
+  return uniqueCode;
 }
 
 // GET /api/tournaments
@@ -19,7 +28,7 @@ router.get('/', async (req, res) => {
     const tournaments = await Tournament.find()
       .populate('confirmed_user_ids', 'pseudo')
       .populate('pending_user_ids', 'pseudo');
-    
+
     res.json(tournaments);
   } catch (error) {
     res.status(500).json({ error: 'Erreur serveur' });
@@ -59,7 +68,7 @@ router.get('/:id', async (req, res) => {
     const tournament = await Tournament.findById(req.params.id)
       .populate('confirmed_user_ids', 'pseudo')
       .populate('pending_user_ids', 'pseudo');
-    
+
     if (!tournament) {
       return res.status(404).json({ error: 'Tournoi non trouvé' });
     }
@@ -74,7 +83,7 @@ router.get('/:id', async (req, res) => {
 router.post('/:id/join', auth, async (req, res) => {
   try {
     const tournament = await Tournament.findById(req.params.id);
-    
+
     if (!tournament) {
       return res.status(404).json({ error: 'Tournoi non trouvé' });
     }
@@ -98,7 +107,7 @@ router.post('/:id/join', auth, async (req, res) => {
     }
 
     // Générer code unique
-    const unique_code = generateUniqueCode();
+    const unique_code = await generateUniqueCode();
 
     // Créer l'inscription
     const registration = new Registration({
@@ -114,8 +123,7 @@ router.post('/:id/join', auth, async (req, res) => {
       tournament_id: tournament._id,
       user_id: req.user._id,
       amount: tournament.entry_fee,
-      unique_code,
-      tx_ref: '' // Sera rempli lors de la soumission
+      unique_code
     });
 
     await payment.save();
@@ -159,8 +167,9 @@ router.post('/:id/submit', auth, async (req, res) => {
       return res.status(400).json({ error: 'Cet ID de paiement a déjà été utilisé' });
     }
 
-    // Trouver le paiement correspondant
+    // Trouver le paiement correspondant au tournoi
     const payment = await Payment.findOne({
+      tournament_id: req.params.id,
       unique_code,
       user_id: req.user._id,
       status: 'PENDING'
@@ -206,6 +215,22 @@ router.post('/:id/finish', adminAuth, async (req, res) => {
       return res.status(400).json({ error: 'Le tournoi n\'est pas en cours' });
     }
 
+    const winners = [first_place, second_place, third_place].filter(Boolean);
+
+    if (winners.length === 0) {
+      return res.status(400).json({ error: 'Au moins un gagnant doit être renseigné' });
+    }
+
+    if (new Set(winners.map(String)).size !== winners.length) {
+      return res.status(400).json({ error: 'Un joueur ne peut pas occuper plusieurs positions' });
+    }
+
+    const confirmedSet = new Set(tournament.confirmed_user_ids.map(id => String(id)));
+    const invalidWinner = winners.find(userId => !confirmedSet.has(String(userId)));
+    if (invalidWinner) {
+      return res.status(400).json({ error: 'Tous les gagnants doivent être des joueurs confirmés du tournoi' });
+    }
+
     // Calculer les gains
     const totalPrize = tournament.prize_pool_total;
     const firstPrize = Math.floor(totalPrize * tournament.prize_percent.first / 100);
@@ -214,7 +239,7 @@ router.post('/:id/finish', adminAuth, async (req, res) => {
 
     // Créer les payouts
     const payouts = [];
-    
+
     if (first_place) {
       payouts.push(new Payout({
         tournament_id: tournament._id,
@@ -245,7 +270,6 @@ router.post('/:id/finish', adminAuth, async (req, res) => {
     await Payout.insertMany(payouts);
 
     // Mettre à jour les wallets des gagnants
-    const User = require('../models/User');
     for (const payout of payouts) {
       await User.findByIdAndUpdate(payout.user_id, {
         $inc: { wallet_balance: payout.amount }
@@ -261,8 +285,8 @@ router.post('/:id/finish', adminAuth, async (req, res) => {
       type: 'TOURNAMENT_FINISHED',
       tournament_id: tournament._id,
       user_id: req.user._id,
-      details: { 
-        totalPrize, 
+      details: {
+        totalPrize,
         winners: [
           { position: 1, user_id: first_place, amount: firstPrize },
           { position: 2, user_id: second_place, amount: secondPrize },
