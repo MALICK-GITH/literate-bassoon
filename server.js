@@ -11,6 +11,7 @@ const paymentRoutes = require('./routes/payments');
 const userRoutes = require('./routes/users');
 
 const app = express();
+const mongoUri = process.env.MONGO_URI || process.env.MONGODB_URI;
 
 // Middleware
 app.use(helmet());
@@ -32,7 +33,12 @@ app.use('/api/users', userRoutes);
 
 // Health check pour Render
 app.get('/health', (req, res) => {
-  res.status(200).json({ status: 'OK', timestamp: new Date().toISOString() });
+  const mongoState = mongoose.connection.readyState === 1 ? 'connected' : 'disconnected';
+  res.status(200).json({
+    status: 'OK',
+    mongo: mongoState,
+    timestamp: new Date().toISOString()
+  });
 });
 
 // Servir les fichiers statiques (frontend)
@@ -43,12 +49,24 @@ app.get('*', (req, res) => {
   res.sendFile(__dirname + '/public/index.html');
 });
 
-// Connexion MongoDB
-mongoose.connect(process.env.MONGO_URI)
-  .then(() => console.log('✅ Connecté à MongoDB'))
-  .catch(err => console.error('❌ Erreur MongoDB:', err));
+async function startServer() {
+  if (!mongoUri) {
+    console.error('❌ MONGO_URI (ou MONGODB_URI) manquant. Configurez la variable sur Render.');
+    process.exit(1);
+  }
 
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-  console.log(`🚀 Serveur démarré sur le port ${PORT}`);
-});
+  try {
+    await mongoose.connect(mongoUri);
+    console.log('✅ Connecté à MongoDB');
+
+    const PORT = process.env.PORT || 3000;
+    app.listen(PORT, () => {
+      console.log(`🚀 Serveur démarré sur le port ${PORT}`);
+    });
+  } catch (error) {
+    console.error('❌ Erreur MongoDB au démarrage:', error.message);
+    process.exit(1);
+  }
+}
+
+startServer();

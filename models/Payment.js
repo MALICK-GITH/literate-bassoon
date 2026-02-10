@@ -31,8 +31,9 @@ const paymentSchema = new mongoose.Schema({
   },
   tx_ref: {
     type: String,
-    required: true,
-    unique: true
+    trim: true,
+    default: null,
+    index: { unique: true, sparse: true }
   },
   created_at: {
     type: Date,

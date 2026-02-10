@@ -4,6 +4,12 @@ Plateforme professionnelle de tournois eFootball avec inscription payante via Wa
 
 ---
 
+## 🧭 Vue globale
+
+Pour une synthèse structurée de tous les aspects (produit, technique, sécurité, opérations), voir `PROJECT_ASPECTS.md`.
+
+---
+
 ## 🚀 Démonstration Rapide
 
 **URL Live :** [https://efoot-tournament.onrender.com](https://efoot-tournament.onrender.com)  
@@ -104,11 +110,13 @@ npm start
 ```
 
 ### Variables d'Environnement
+Utilisez `MONGO_URI` (ou `MONGODB_URI` sur Render).
 ```env
-MONGO_URI=mongodb+srv://kingsaddes_db_user:KingsAddes2024@cluster0.bmumnx1.mongodb.net/efoot_tournament?retryWrites=true&w=majority
+MONGO_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/efoot_tournament?retryWrites=true&w=majority
+   # Alternative Render: MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/efoot_tournament?retryWrites=true&w=majority
 JWT_SECRET=votre_jwt_secret_tres_long_et_unique_minimum_32_caracteres_pour_securite_absolue
 ADMIN_EMAIL=admin@efoot.com
-ADMIN_PASSWORD=admin123
+ADMIN_PASSWORD=changez_ce_mot_de_passe
 PORT=3000
 ```
 
@@ -132,15 +140,18 @@ git push origin main
    - Start Command: `npm start`
 5. **Environment Variables** :
    ```
-   MONGO_URI=mongodb+srv://kingsaddes_db_user:KingsAddes2024@cluster0.bmumnx1.mongodb.net/efoot_tournament?retryWrites=true&w=majority
+   MONGO_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/efoot_tournament?retryWrites=true&w=majority
+   # Alternative Render: MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/efoot_tournament?retryWrites=true&w=majority
    JWT_SECRET=votre_jwt_secret_tres_long_et_unique_minimum_32_caracteres_pour_securite_absolue
    ADMIN_EMAIL=admin@efoot.com
-   ADMIN_PASSWORD=admin123
+   ADMIN_PASSWORD=changez_ce_mot_de_passe
    PORT=3000
    ```
 
 ### 3. Déploiement
 Cliquez "Create Web Service" → **5 minutes** → **EN LIGNE !**
+
+⚠️ Assurez-vous de définir au moins `MONGO_URI` ou `MONGODB_URI` dans Render.
 
 ---
 
